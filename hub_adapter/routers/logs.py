@@ -29,6 +29,11 @@ from hub_adapter.schemas.logs import (
 
 logger = logging.getLogger(__name__)
 
+# Prevent excessive log retrievals that could overwhelm everything
+DEFAULT_LOG_LIMIT = 1000
+MAX_LOG_LIMIT = 5000
+MAX_EVENT_LIMIT = 10_000
+
 logs_router = APIRouter(
     dependencies=[
         Security(verify_idp_token),
@@ -142,25 +147,18 @@ async def _query_pod_logs(
     container_name: str,
     start_date: datetime.datetime | None = None,
     end_date: datetime.datetime | None = None,
-    limit: int | None = 1000,
+    limit: int = DEFAULT_LOG_LIMIT,
     offset: int = 0,
 ) -> list[dict]:
-    """Return log lines for a specific container, sorted oldest-first."""
+    """Return the newest log lines for a specific container, sorted oldest-first."""
     settings = get_settings()
     query = f'{settings.container_name_field}:"{container_name}"'
 
     # HTTP `limit` query param is evil, need to sort first, then limit within the query, DON'T USE QUERY PARAMS!
-    select = f"{query} | fields _time, _msg, level, log.error"
-    if limit:
-        select += " | sort by (_time) desc"
-        if offset:
-            select += f" offset {offset}"
-        select += f" limit {limit} | sort by (_time)"
-
-    else:
-        select += " | sort by (_time)"
-        if offset:
-            select += f" offset {offset}"
+    select = f"{query} | fields _time, _msg, level, log.error | sort by (_time) desc"
+    if offset:
+        select += f" offset {offset}"
+    select += f" limit {limit} | sort by (_time)"
 
     query_data: dict = {"query": select}
 
@@ -211,8 +209,10 @@ def _group_by_run(container_names: list[str]) -> dict[int, dict[str, str]]:
 )
 @require_victoria_logs
 async def get_events(
-    limit: Annotated[int | None, Query(description="Maximum number of events to return")] = 50,
-    offset: Annotated[int | None, Query(description="Number of events to offset by")] = None,
+    limit: Annotated[
+        int | None, Query(description="Maximum number of events to return", ge=1, le=MAX_EVENT_LIMIT)
+    ] = 50,
+    offset: Annotated[int | None, Query(description="Number of events to offset by", ge=0)] = None,
     service_tag: Annotated[ServiceTag | None, Query(description="Filter events by service tag")] = None,
     username: Annotated[str | None, Query(description="Filter events by username")] = None,
     start_date: Annotated[
@@ -289,8 +289,15 @@ async def get_analysis_logs(
         datetime.datetime | None,
         Query(description="Filter logs up to this timestamp using ISO8601 format"),
     ] = None,
-    limit: Annotated[int | None, Query(description="Maximum number of log lines to return per container")] = None,
-    offset: Annotated[int | None, Query(description="Number of log lines to skip per container")] = 0,
+    limit: Annotated[
+        int,
+        Query(
+            description="Max number of log lines to return per container starting with the newest",
+            ge=1,
+            le=MAX_LOG_LIMIT,
+        ),
+    ] = DEFAULT_LOG_LIMIT,
+    offset: Annotated[int, Query(description="Number of log lines to skip per container", ge=0)] = 0,
 ):
     """Get the latest logs for both containers of an analysis (highest run number)."""
     container_names = await _get_analysis_container_names(str(analysis_id))
@@ -309,6 +316,7 @@ async def get_analysis_logs(
     return {
         "analysis_id": analysis_id,
         "run_number": latest_run_num,
+        "run_numbers": sorted(runs),
         "nginx_logs": await _query_pod_logs(latest["nginx"], *pod_args) if "nginx" in latest else [],
         "analysis_logs": await _query_pod_logs(latest["analysis"], *pod_args) if "analysis" in latest else [],
     }
@@ -331,12 +339,22 @@ async def get_analysis_log_history(
         datetime.datetime | None,
         Query(description="Filter logs up to this timestamp using ISO8601 format"),
     ] = None,
-    limit: Annotated[int | None, Query(description="Maximum number of log lines to return per container")] = None,
-    offset: Annotated[int, Query(description="Number of log lines to skip per container")] = 0,
+    limit: Annotated[
+        int,
+        Query(
+            description="Max number of log lines to return per container starting with the newest",
+            ge=1,
+            le=MAX_LOG_LIMIT,
+        ),
+    ] = DEFAULT_LOG_LIMIT,
+    offset: Annotated[int, Query(description="Number of log lines to skip per container", ge=0)] = 0,
+    run_number: Annotated[int | None, Query(description="Only return the logs of this run", ge=0)] = None,
 ):
-    """Get logs for all runs of an analysis, sorted by run number ascending."""
+    """Get logs for the runs of an analysis, sorted by run number ascending."""
     container_names = await _get_analysis_container_names(str(analysis_id))
     runs = _group_by_run(container_names)
+    if run_number is not None:
+        runs = {run_number: runs[run_number]} if run_number in runs else {}
 
     pod_args = (start_date, end_date, limit, offset)
     result_runs = []
@@ -392,8 +410,11 @@ async def get_netstats(
         query_parts.append(f'{field}:~"net-stats-analysis-{str(analysis_id)}-"')
     base_query = " AND ".join(query_parts)
 
-    fields = f"_time, {field}, kubernetes.pod_name, log.bytes_in, log.bytes_out"
-    logsql_query = f"{base_query} | fields {fields}"
+    # Summed by VictoriaLogs. Memory scales with the number of runs and instead of number of events
+    logsql_query = (
+        f"{base_query} | stats by ({field}, kubernetes.pod_name) "
+        "sum(log.bytes_in) as bytes_in, sum(log.bytes_out) as bytes_out, max(_time) as timestamp"
+    )
 
     params: dict = {}
     if start_date:
@@ -414,14 +435,14 @@ async def get_netstats(
             logger.warning(f"Skipping netstats entry with unparseable container name: {container_name}")
             continue
 
-        raw_time = entry.get("_time", "")
+        raw_time = entry.get("timestamp", "")
         run = NetStatRun(
             timestamp=datetime.datetime.fromisoformat(raw_time) if raw_time else datetime.datetime.min,
             container=container_name,
             run_number=run_number,
             pod=entry.get("kubernetes.pod_name", ""),
-            bytes_in=int(entry.get("log.bytes_in") or 0),
-            bytes_out=int(entry.get("log.bytes_out") or 0),
+            bytes_in=int(entry.get("bytes_in") or 0),
+            bytes_out=int(entry.get("bytes_out") or 0),
         )
 
         key = str(entry_analysis_id)
@@ -430,6 +451,9 @@ async def get_netstats(
         totals[key].runs.append(run)
         totals[key].bytes_in += run.bytes_in
         totals[key].bytes_out += run.bytes_out
+
+    for total in totals.values():
+        total.runs.sort(key=lambda run: run.run_number)
 
     data = list(totals.values())
     total = len(data)
