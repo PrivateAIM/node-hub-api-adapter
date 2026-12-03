@@ -2,23 +2,30 @@
 
 import datetime
 import uuid
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from starlette import status
 
 from hub_adapter.routers.logs import (
+    DEFAULT_LOG_LIMIT,
+    MAX_LOG_LIMIT,
     _group_by_run,
+    _query_pod_logs,
     get_analysis_log_history,
     get_analysis_logs,
     get_api_requests,
     get_events,
+    get_netstats,
     logs_router,
     raw_log_query,
 )
 from hub_adapter.schemas.logs import ApiRequestCountResponse, LogQLQueryRequest
 from tests.conftest import check_routes
+from tests.constants import TEST_JWT
+from tests.pseudo_auth import BearerAuth
 from tests.router_tests.routes import EXPECTED_LOGS_ROUTE_CONFIG
 
 
@@ -443,3 +450,163 @@ class TestGetApiRequests:
         assert result["total"] == 1
         assert list(result["data"].keys()) == ["/node/settings"]
         assert result["data"]["/node/settings"] == {"DELETE": 1, "total": 1}
+
+
+class TestQueryPodLogs:
+    """Tests for the _query_pod_logs helper."""
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_victoria_logs")
+    async def test_query_is_limited_by_default(self, mock_query):
+        """_query_pod_logs caps the number of lines even when the caller passes no limit."""
+        mock_query.return_value = MagicMock(text="")
+
+        await _query_pod_logs("analysis-abc-0")
+
+        query = mock_query.call_args[0][1]["query"]
+        assert f"limit {DEFAULT_LOG_LIMIT}" in query
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_victoria_logs")
+    async def test_returns_newest_lines_oldest_first(self, mock_query):
+        """_query_pod_logs selects the newest lines and hands them back in chronological order."""
+        mock_query.return_value = MagicMock(
+            text='{"_time": "2024-01-01T00:00:00Z", "_msg": "first", "level": "INFO"}\n'
+            '{"_time": "2024-01-01T00:00:01Z", "_msg": "second", "log.error": "Traceback"}\n'
+        )
+
+        logs = await _query_pod_logs("analysis-abc-0", limit=2, offset=4)
+
+        query = mock_query.call_args[0][1]["query"]
+        assert query.endswith("| sort by (_time) desc offset 4 limit 2 | sort by (_time)")
+        assert logs == [
+            {"timestamp": "2024-01-01T00:00:00Z", "message": "first", "level": "INFO"},
+            {"timestamp": "2024-01-01T00:00:01Z", "message": "second", "level": None, "stacktrace": "Traceback"},
+        ]
+
+
+class TestLogLimits:
+    """The log endpoints must never be allowed to pull an unbounded amount of data into memory."""
+
+    @pytest.mark.parametrize("path", ["/logs/{id}", "/history/{id}"])
+    @pytest.mark.parametrize("limit", [0, MAX_LOG_LIMIT + 1])
+    def test_pod_log_limit_out_of_bounds_rejected(self, authorized_test_client, path, limit):
+        """A limit outside 1..MAX_LOG_LIMIT is rejected before anything is queried."""
+        resp = authorized_test_client.get(
+            path.format(id=uuid.uuid4()), params={"limit": limit}, auth=BearerAuth(TEST_JWT)
+        )
+
+        assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def test_events_limit_out_of_bounds_rejected(self, authorized_test_client):
+        """The events endpoint rejects a limit above its maximum."""
+        resp = authorized_test_client.get("/events", params={"limit": 10_001}, auth=BearerAuth(TEST_JWT))
+
+        assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def test_raw_query_limit_out_of_bounds_rejected(self):
+        """A raw LogQL query cannot ask for more rows than the maximum."""
+        with pytest.raises(ValidationError):
+            LogQLQueryRequest(query="*", limit=10_001)
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_pod_logs")
+    @patch("hub_adapter.routers.logs._get_analysis_container_names")
+    @patch("hub_adapter.dependencies.get_settings")
+    async def test_history_applies_default_limit(self, mock_get_settings, mock_get_names, mock_query_logs):
+        """get_analysis_log_history limits each container query when the caller gives no limit."""
+        analysis_id = uuid.uuid4()
+        mock_get_settings.return_value.victoria_logs_url = "http://victoria:9428"
+        mock_get_names.return_value = [f"analysis-{analysis_id}-0"]
+        mock_query_logs.return_value = []
+
+        await get_analysis_log_history(analysis_id)
+
+        assert mock_query_logs.call_args[0][3] == DEFAULT_LOG_LIMIT
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_pod_logs")
+    @patch("hub_adapter.routers.logs._get_analysis_container_names")
+    @patch("hub_adapter.dependencies.get_settings")
+    async def test_live_logs_apply_default_limit(self, mock_get_settings, mock_get_names, mock_query_logs):
+        """get_analysis_logs limits each container query when the caller gives no limit."""
+        analysis_id = uuid.uuid4()
+        mock_get_settings.return_value.victoria_logs_url = "http://victoria:9428"
+        mock_get_names.return_value = [f"analysis-{analysis_id}-0"]
+        mock_query_logs.return_value = []
+
+        await get_analysis_logs(analysis_id)
+
+        assert mock_query_logs.call_args[0][3] == DEFAULT_LOG_LIMIT
+
+
+class TestRunSelection:
+    """Callers can discover the runs of an analysis and fetch them one at a time."""
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_pod_logs")
+    @patch("hub_adapter.routers.logs._get_analysis_container_names")
+    @patch("hub_adapter.dependencies.get_settings")
+    async def test_live_logs_list_every_run_number(self, mock_get_settings, mock_get_names, mock_query_logs):
+        """get_analysis_logs reports all known run numbers so previous runs can be requested individually."""
+        analysis_id = uuid.uuid4()
+        mock_get_settings.return_value.victoria_logs_url = "http://victoria:9428"
+        mock_get_names.return_value = [f"analysis-{analysis_id}-{run}" for run in (2, 0, 1)]
+        mock_query_logs.return_value = []
+
+        result = await get_analysis_logs(analysis_id)
+
+        assert result["run_numbers"] == [0, 1, 2]
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._query_pod_logs")
+    @patch("hub_adapter.routers.logs._get_analysis_container_names")
+    @patch("hub_adapter.dependencies.get_settings")
+    async def test_history_filters_to_requested_run(self, mock_get_settings, mock_get_names, mock_query_logs):
+        """get_analysis_log_history only queries the containers of the requested run."""
+        analysis_id = uuid.uuid4()
+        mock_get_settings.return_value.victoria_logs_url = "http://victoria:9428"
+        mock_get_names.return_value = [f"analysis-{analysis_id}-{run}" for run in (0, 1, 2)]
+        mock_query_logs.return_value = []
+
+        result = await get_analysis_log_history(analysis_id, run_number=1)
+
+        assert [r["run_number"] for r in result["runs"]] == [1]
+        assert [call.args[0] for call in mock_query_logs.call_args_list] == [f"analysis-{analysis_id}-1"]
+
+
+class TestGetNetstats:
+    """Tests for the GET /netstats endpoint."""
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.logs._execute_raw_query")
+    @patch("hub_adapter.dependencies.get_settings")
+    async def test_aggregates_traffic_in_the_log_store(self, mock_dep_settings, mock_execute):
+        """get_netstats asks VictoriaLogs for per-container sums instead of downloading every event."""
+        mock_dep_settings.return_value.victoria_logs_url = "http://victoria:9428"
+        analysis_id = uuid.uuid4()
+        mock_execute.return_value = [
+            {
+                "kubernetes.container_name": f"net-stats-analysis-{analysis_id}-0",
+                "kubernetes.pod_name": "pod-0",
+                "bytes_in": "10",
+                "bytes_out": "1",
+                "timestamp": "2024-01-01T00:00:00Z",
+            },
+            {
+                "kubernetes.container_name": f"net-stats-analysis-{analysis_id}-1",
+                "kubernetes.pod_name": "pod-1",
+                "bytes_in": "30",
+                "bytes_out": "2",
+                "timestamp": "2024-01-02T00:00:00Z",
+            },
+        ]
+
+        result = await get_netstats()
+
+        assert "| stats by (kubernetes.container_name, kubernetes.pod_name)" in mock_execute.call_args[0][0]
+        assert result["meta"]["total"] == 1
+        total = result["data"][0]
+        assert total.analysis_id == analysis_id
+        assert (total.bytes_in, total.bytes_out) == (40, 3)
+        assert [(run.run_number, run.pod, run.bytes_in) for run in total.runs] == [(0, "pod-0", 10), (1, "pod-1", 30)]

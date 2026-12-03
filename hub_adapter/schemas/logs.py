@@ -1,7 +1,7 @@
 import datetime
 import uuid
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from hub_adapter.constants import ServiceTag
 
@@ -80,6 +80,7 @@ class AnalysisLogsResponse(BaseModel):
 
     analysis_id: uuid.UUID
     run_number: int
+    run_numbers: list[int] = []
     nginx_logs: list[PodLog]
     analysis_logs: list[PodLog]
 
@@ -93,7 +94,7 @@ class RunLogs(BaseModel):
 
 
 class AnalysisLogHistoryResponse(BaseModel):
-    """Logs for all runs of an analysis."""
+    """Logs for the analysis runs."""
 
     analysis_id: uuid.UUID
     runs: list[RunLogs]
@@ -103,8 +104,8 @@ class LogQLQueryRequest(BaseModel):
     """Request body for a raw LogQL query."""
 
     query: str
-    limit: int = 50
-    offset: int = 0
+    limit: int = Field(default=50, ge=1, le=10_000)
+    offset: int = Field(default=0, ge=0)
     start: datetime.datetime | None = None
     end: datetime.datetime | None = None
 
