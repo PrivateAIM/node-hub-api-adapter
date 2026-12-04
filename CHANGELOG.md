@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.3.0...v1.3.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **logs:** add limits to all fetched logs ([190e17d](https://github.com/PrivateAIM/node-hub-api-adapter/commit/190e17dc932b1903e1a9be6e137d3637cbd469da))
+
 ## [1.3.0](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.2.2...v1.3.0) (2026-11-11)
 
 
