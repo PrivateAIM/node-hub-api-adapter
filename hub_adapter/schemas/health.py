@@ -50,6 +50,7 @@ class DownstreamHealthCheck(BaseModel):
     message_broker: HealthCheck | None = None
     s3: HealthCheck | None = None
     fhir: HealthCheck | None = None
+    node_ui: HealthCheck | None = None
 
 
 class ServiceHealthPoint(BaseModel):

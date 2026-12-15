@@ -31,7 +31,7 @@ DEFAULT_INTERVAL = 60
 DEFAULT_RETENTION_DAYS = 30
 
 # Services that are only probed when the node has a URL for them
-OPTIONAL_SERVICES = ("victoria_logs", "message_broker", "s3", "fhir")
+OPTIONAL_SERVICES = ("victoria_logs", "message_broker", "s3", "fhir", "node_ui")
 
 
 def _health_url(base: str | None, suffix: str = "") -> str | None:
@@ -62,6 +62,7 @@ def build_probe_targets(settings: Settings) -> dict[str, str | None]:
         "message_broker": _health_url(settings.message_broker_url, "/actuator/health"),
         "s3": _health_url(settings.s3_url, "/healthz"),
         "fhir": _health_url(settings.fhir_url, "/health"),
+        "node_ui": _health_url(settings.node_ui_url, "/healthz"),
     }
 
 

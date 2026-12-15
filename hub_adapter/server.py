@@ -15,6 +15,7 @@ from hub_adapter.dependencies import close_resources, get_settings
 from hub_adapter.managers import (
     autostart_manager,
     kong_cleanup_manager,
+    node_status_reporter,
     service_health_monitor,
 )
 from hub_adapter.middleware import RequestLoggingMiddleware
@@ -61,11 +62,13 @@ async def lifespan(app: FastAPI):
     await autostart_manager.update()
     await kong_cleanup_manager.start()
     await service_health_monitor.start()
+    await node_status_reporter.start()
 
     yield
 
     await autostart_manager.stop()
     await kong_cleanup_manager.stop()
+    await node_status_reporter.stop()
     await service_health_monitor.stop()
 
     # Release the shared clients
