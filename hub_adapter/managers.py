@@ -8,8 +8,10 @@ managers.
 
 from hub_adapter.autostart import AutostartManager
 from hub_adapter.kong_cleanup import KongCleanupManager
+from hub_adapter.node_status import NodeStatusReporter
 from hub_adapter.service_health import ServiceHealthMonitor
 
 autostart_manager = AutostartManager()
 kong_cleanup_manager = KongCleanupManager()
 service_health_monitor = ServiceHealthMonitor()
+node_status_reporter = NodeStatusReporter(service_health_monitor)

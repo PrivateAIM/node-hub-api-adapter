@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 import hub_adapter.server as server
+from hub_adapter import managers
 from hub_adapter.auth import require_steward_role, verify_idp_token
 from hub_adapter.conf import Settings, UserSettings
 from tests.constants import (
@@ -32,6 +33,8 @@ def isolate_test_settings(tmp_path_factory):
         patch("hub_adapter.user_settings.UserSettings", IsolatedTestSettings),
         patch("hub_adapter.user_settings.get_node_database", return_value=None),
         patch("hub_adapter.user_settings.SETTINGS_PATH", json_path),
+        # The app lifespan would otherwise send a real status report to the Hub with the fake test credentials
+        patch.object(managers.node_status_reporter, "start"),
     ):
         yield
 
@@ -90,6 +93,7 @@ def test_settings() -> Settings:
             message_broker_url=None,
             s3_url=None,
             fhir_url=None,
+            node_ui_url=None,
         )
 
 

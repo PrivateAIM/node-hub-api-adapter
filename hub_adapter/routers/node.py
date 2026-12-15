@@ -64,6 +64,11 @@ async def update_node_settings(
 
             await service_health_monitor.start()
 
+        if "node_status" in node_settings.model_fields_set:
+            from hub_adapter.managers import node_status_reporter
+
+            await node_status_reporter.start()
+
         return result
 
     except ValidationError as e:

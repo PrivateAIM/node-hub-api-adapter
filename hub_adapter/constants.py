@@ -29,6 +29,7 @@ class ServiceTag(StrEnum):
     KONG = "Kong"
     META = "Meta"
     NODE = "Node"
+    NODE_STATUS = "Node Status"
     PODORC = "PodOrc"
     STORAGE = "Storage"
     IDP = "IDP"

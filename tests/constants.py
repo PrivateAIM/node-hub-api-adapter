@@ -43,6 +43,7 @@ TEST_MOCK_NODE = Node(
     realm_id=None,
     registry_id=None,
     type="default",
+    version=None,
 )
 
 MOCK_ANALYSIS = {

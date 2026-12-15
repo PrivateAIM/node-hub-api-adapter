@@ -334,16 +334,16 @@ wheels = [
 
 [[package]]
 name = "flame-hub-client"
-version = "2.1.0"
+version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx2" },
     { name = "pydantic", extra = ["email"] },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/be/67/50be1fcfb234a356061d58a97078458a681b7ea2e2ee8cf3138c7fcbbcfe/flame_hub_client-2.1.0.tar.gz", hash = "sha256:48f02b746f8bdbd5607b1b190f86d80af2093314424c4f8964e4ef275aacf75b", size = 28156, upload-time = "2026-11-24T14:13:37.951Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/b4/1ad7d2928a7b51276cdd3816970283a425365b68cd6fe8c57435834e6c89/flame_hub_client-2.2.0.tar.gz", hash = "sha256:eb1f2cbfbe39028e260ab4ee45b2ee859912c094620c4cbaaca2644d70f0bbc0", size = 28982, upload-time = "2026-12-09T11:47:52.81Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/30/73db55b8735cda7248971f1bf8d2e2933c747b112a68e62a219e36a8148d/flame_hub_client-2.1.0-py3-none-any.whl", hash = "sha256:4aa5c3fc42b6474eed1ea20af5457596c67a54abae233f7d702ce581201b5bb1", size = 30633, upload-time = "2026-11-24T14:13:36.882Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/fb/6ef0d26487e5dd5d438e400319fc77d889ede379497249a298a6a83fa179/flame_hub_client-2.2.0-py3-none-any.whl", hash = "sha256:3b36c33d7808e63064391f56026e880b5ffbc0b636b285f44cf3a9d6c5cc8457", size = 31445, upload-time = "2026-12-09T11:47:50.992Z" },
 ]
 
 [[package]]
@@ -458,7 +458,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.1.7" },
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "fastapi", specifier = ">=0.138.0" },
-    { name = "flame-hub-client", specifier = ">=2.1.0" },
+    { name = "flame-hub-client", specifier = ">=2.2.0" },
     { name = "httpx2", specifier = ">=2.9.1" },
     { name = "kongadminclient", git = "https://github.com/PrivateAIM/kong-admin-python-client.git" },
     { name = "peewee", specifier = ">=4.0.2" },

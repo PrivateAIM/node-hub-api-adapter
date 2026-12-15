@@ -48,6 +48,17 @@ class ServiceHealthSettings(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class NodeStatusSettings(BaseModel):
+    """Settings for the background routine that reports the node's components and their versions to the Hub.
+
+    The Hub marks a node offline after 5 minutes without a report, so the interval is capped well below that.
+    """
+
+    interval: Annotated[int, Field(gt=0, le=240)] | None = 60
+
+    model_config = {"extra": "forbid"}
+
+
 class UserSettings(BaseSettings):
     """Node configuration settings set by the user."""
 
@@ -55,6 +66,7 @@ class UserSettings(BaseSettings):
     autostart: AutostartSettings | None = AutostartSettings()
     kong_cleanup: KongCleanupSettings | None = KongCleanupSettings()
     service_health: ServiceHealthSettings | None = ServiceHealthSettings()
+    node_status: NodeStatusSettings | None = NodeStatusSettings()
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -95,6 +107,10 @@ class Settings(BaseSettings):
     message_broker_url: str | None = None
     s3_url: str | None = None
     fhir_url: str | None = None
+    node_ui_url: str | None = None
+
+    # Deployed version of the node as a whole (e.g. its Helm chart version), reported to the Hub
+    node_deployment_version: str | None = None
 
     # Hub
     hub_auth_service_url: str = "https://auth.privateaim.dev"

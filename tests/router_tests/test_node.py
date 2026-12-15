@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException
 from starlette import status
 
-from hub_adapter.conf import AutostartSettings, UserSettings
+from hub_adapter.conf import AutostartSettings, NodeStatusSettings, UserSettings
 from hub_adapter.routers.node import get_node_settings, node_router, update_node_settings
 from tests.conftest import check_routes
 
@@ -73,6 +73,17 @@ class TestNodeSettings:
             payload = UserSettings(autostart=AutostartSettings(enabled=True, interval=30))
             await update_node_settings(node_settings=payload)
             mock_manager.update.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.routers.node.update_settings")
+    async def test_update_node_settings_node_status_restarts_reporter(self, mock_update_settings):
+        """update_node_settings restarts the node status reporter when its settings change."""
+        mock_update_settings.return_value = _DEFAULT_SETTINGS
+
+        with patch("hub_adapter.managers.node_status_reporter") as mock_reporter:
+            mock_reporter.start = AsyncMock()
+            await update_node_settings(node_settings=UserSettings(node_status=NodeStatusSettings(interval=30)))
+            mock_reporter.start.assert_awaited_once()
 
     @pytest.mark.asyncio
     @patch("hub_adapter.routers.node.update_settings")
