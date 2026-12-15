@@ -58,6 +58,8 @@ RESEARCHER_ROLE="researcher"  # Role name for users who can only modify analyses
 | KONG_ADMIN_SERVICE_URL | URL to the Kong admin service                                                                                     |                             |    x     |
 | KONG_PROXY_SERVICE_URL | URL to the Kong proxy service                                                                                     |                             |    x     |
 | VICTORIA_LOGS_URL      | URL to the VictoriaLogs service used for event log queries                                                        |                             |          |
+| NODE_UI_URL            | URL to the node UI, used to report its health and version to the Hub                                              |                             |          |
+| NODE_DEPLOYMENT_VERSION | Deployed version of the node as a whole (e.g. its Helm chart version), reported to the Hub                       |                             |          |
 | HUB_SERVICE_URL        | URL to the core Hub service                                                                                       | https://core.privateaim.dev |    x     |
 | HUB_AUTH_SERVICE_URL   | URL to the auth Hub service                                                                                       | https://auth.privateaim.dev |    x     |
 | HUB_NODE_CLIENT_ID     | Client UUID for a registered node                                                                                 |                             |    x     |
@@ -142,7 +144,7 @@ alongside the raw datapoints.
 This routine requires postgres. If no connection can be made when the hub adapter starts, monitoring stays disabled
 for the lifetime of the process and the endpoint reports `monitoring_enabled: false` with the reason why; restart the
 hub adapter once the database is reachable to enable it. Services with no URL configured (the optional
-`VICTORIA_LOGS_URL`, `MESSAGE_BROKER_URL`, `S3_URL` and `FHIR_URL`) are neither probed nor recorded, and are reported
+`VICTORIA_LOGS_URL`, `MESSAGE_BROKER_URL`, `S3_URL`, `FHIR_URL` and `NODE_UI_URL`) are neither probed nor recorded, and are reported
 as `DISABLED`. The live `GET /health/services` endpoint works regardless of whether a database is available.
 
 The probe interval and how long checks are kept are set through the node settings (`POST /node/settings`), which take
@@ -151,3 +153,31 @@ effect without a restart:
 ```json
 {"service_health": {"interval": 60, "retention_days": 30}}
 ```
+
+## Node status reporting
+
+The hub adapter reports the node's components to the Hub on an interval, using `report_node_status` from
+`flame-hub-client` (`PUT /nodes/:id/status`). Each report carries every component's status, latency, uptime, version
+and, when service health monitoring is enabled, its successful and total checks over the last 24 hours. Services
+with no URL configured are reported as `disabled`. The Hub only accepts a fixed set of component names, so services
+outside it (`S3_URL`, `FHIR_URL` and the Hub's own core and auth services) are not reported:
+
+| Component         | Service             | Version source                    |
+|-------------------|---------------------|-----------------------------------|
+| `api`             | this hub adapter    | package version                   |
+| `podOrchestrator` | Pod Orchestration   | `/po/healthz`, `version`          |
+| `storage`         | Storage             | `/`, `version`                    |
+| `kong`            | Kong                | admin `/`, `version`              |
+| `messenger`       | Message broker      | `/actuator/info`, `build.version` |
+| `ui`              | Node UI             | `/healthz`, `service.version`     |
+| `idp`             | Identity provider   | not reported                      |
+| `victoriaLogs`    | VictoriaLogs        | not reported                      |
+
+The Hub marks a node offline when it has not reported for 5 minutes, so the interval is capped at 240 seconds. It is
+set through the node settings and takes effect without a restart:
+
+```json
+{"node_status": {"interval": 60}}
+```
+
+Reporting needs `HUB_NODE_CLIENT_ID` and `HUB_NODE_CLIENT_SECRET`; without them it stays disabled.
