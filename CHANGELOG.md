@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.3.1...v1.4.0) (2026-12-15)
+
+
+### Features
+
+* **status:** update background task to send component statuses to node ([3bf474e](https://github.com/PrivateAIM/node-hub-api-adapter/commit/3bf474e5e6bb520128a70832f29369f7ffb73356))
+
+
+### Documentation
+
+* README update env vars and defaults ([d4c2b1f](https://github.com/PrivateAIM/node-hub-api-adapter/commit/d4c2b1fd8d4c2fb90b83f6e69fdfb1689fd35f05))
+* update README with new env vars ([9a6866c](https://github.com/PrivateAIM/node-hub-api-adapter/commit/9a6866cb8161723636c1c29e4e7695febbd90a34))
+
 ## [1.3.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.3.0...v1.3.1) (2026-12-03)
 
 
