@@ -91,7 +91,8 @@ async def verify_idp_token(
     except httpx2.ConnectError as e:
         err_msg = f"{status.HTTP_404_NOT_FOUND} - {e}"
         if settings.http_proxy or settings.https_proxy:
-            err_msg += f" - Possibly an issue with the forward proxy: {settings.http_proxy}"
+            proxy_url = httpx2.URL(settings.http_proxy or settings.https_proxy)
+            err_msg += f" - Possibly an issue with the forward proxy: {proxy_url.host}:{proxy_url.port}"
         logger.error(err_msg)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
