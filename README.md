@@ -185,7 +185,7 @@ outside it (`S3_URL`, `FHIR_URL` and the Hub's own core and auth services) are n
 | `podOrchestrator` | Pod Orchestration | `/po/healthz`, `version`          |
 | `storage`         | Storage           | `/`, `version`                    |
 | `kong`            | Kong              | admin `/`, `version`              |
-| `messenger`       | Message broker    | `/actuator/info`, `build.version` |
+| `messenger`       | Message broker    | `/`, `version`                    |
 | `ui`              | Node UI           | `/healthz`, `service.version`     |
 | `idp`             | Identity provider | not reported                      |
 | `victoriaLogs`    | VictoriaLogs      | not reported                      |

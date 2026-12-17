@@ -75,7 +75,7 @@ def build_info_targets(settings: Settings) -> dict[str, tuple[str, tuple[str, ..
         "po": (settings.podorc_service_url, "/po/healthz", ("version",)),
         "storage": (settings.storage_service_url, "/", ("version",)),
         "kong": (settings.kong_admin_service_url, "/", ("version",)),
-        "message_broker": (settings.message_broker_url, "/actuator/info", ("build", "version")),
+        "message_broker": (settings.message_broker_url, "/", ("version",)),
         "node_ui": (settings.node_ui_url, "/healthz", ("service", "version")),
     }
 

@@ -56,7 +56,7 @@ class TestInfoTargets:
         assert targets["po"] == ("http://localhost:8000/po/healthz", ("version",))
         assert targets["storage"] == ("http://localhost:8005/", ("version",))
         assert targets["kong"] == ("http://localhost:8001/", ("version",))
-        assert targets["message_broker"] == ("http://broker:8090/actuator/info", ("build", "version"))
+        assert targets["message_broker"] == ("http://broker:8090/", ("version",))
         assert targets["node_ui"] == ("http://ui:3000/healthz", ("service", "version"))
 
     def test_unconfigured_services_are_left_out(self, test_settings: Settings):
