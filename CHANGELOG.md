@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.4.0...v1.4.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** strip user info from proxy info in err msg ([ac02b78](https://github.com/PrivateAIM/node-hub-api-adapter/commit/ac02b783cc68024003f1a029d6a5ce0fc4d4d0eb))
+
 ## [1.4.0](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.3.1...v1.4.0) (2026-12-15)
 
 
