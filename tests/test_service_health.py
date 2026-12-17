@@ -23,6 +23,7 @@ from hub_adapter.schemas.health import (
 )
 from hub_adapter.service_health import (
     MESSAGE_MAX_LENGTH,
+    PROBE_TIMEOUT,
     PRUNE_INTERVAL,
     ServiceHealthCheck,
     ServiceHealthMonitor,
@@ -310,6 +311,34 @@ class TestMonitorSweep:
         results = await self._monitor().sweep()  # must not raise
 
         assert results == mock_probe.return_value
+
+    @pytest.mark.asyncio
+    @patch("hub_adapter.service_health.get_settings")
+    @patch("hub_adapter.service_health.record_sweep", side_effect=pw.OperationalError("gone"))
+    @patch("hub_adapter.service_health.probe_all", new_callable=AsyncMock)
+    async def test_latest_results_survive_a_database_error(self, mock_probe, _mock_record, _mock_settings):
+        mock_probe.return_value = {
+            "kong": {"status": "OK", "status_code": 200, "message": None, "latency_ms": 1.0, "url": "u"}
+        }
+        monitor = self._monitor()
+        await monitor.sweep()
+
+        assert monitor.latest_results() == mock_probe.return_value
+
+    def test_no_latest_results_before_the_first_sweep(self):
+        assert self._monitor().latest_results() is None
+
+    def test_stale_results_are_not_returned(self):
+        monitor = self._monitor()
+        monitor.interval = 60
+        results = {"kong": {"status": "OK"}}
+
+        with patch("hub_adapter.service_health.monotonic", return_value=1000.0):
+            monitor._latest_sweep = (1000.0 - 2 * 60 - PROBE_TIMEOUT + 1, results)
+            assert monitor.latest_results() == results
+
+            monitor._latest_sweep = (1000.0 - 2 * 60 - PROBE_TIMEOUT - 1, results)
+            assert monitor.latest_results() is None
 
     @patch("hub_adapter.service_health.log_event")
     def test_status_change_is_logged_once_per_transition(self, mock_log):

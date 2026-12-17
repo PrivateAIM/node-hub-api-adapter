@@ -56,7 +56,7 @@ class TestInfoTargets:
         assert targets["po"] == ("http://localhost:8000/po/healthz", ("version",))
         assert targets["storage"] == ("http://localhost:8005/", ("version",))
         assert targets["kong"] == ("http://localhost:8001/", ("version",))
-        assert targets["message_broker"] == ("http://broker:8090/actuator/info", ("build", "version"))
+        assert targets["message_broker"] == ("http://broker:8090/", ("version",))
         assert targets["node_ui"] == ("http://ui:3000/healthz", ("service", "version"))
 
     def test_unconfigured_services_are_left_out(self, test_settings: Settings):
@@ -219,6 +219,7 @@ class TestReportOnce:
 
     def setup_method(self):
         self.health_monitor = MagicMock(enabled=False, database=None)
+        self.health_monitor.latest_results.return_value = None
         self.reporter = NodeStatusReporter(self.health_monitor)
         self.core_client = MagicMock()
 
@@ -273,6 +274,27 @@ class TestReportOnce:
 
         with patch("hub_adapter.node_status.get_settings", return_value=test_settings):
             assert await self.reporter.report_once() is None
+
+    @pytest.mark.asyncio
+    async def test_reuses_the_monitors_latest_sweep(self, test_settings: Settings):
+        self.health_monitor.latest_results.return_value = {
+            "po": _probe(status=ServiceCheckStatus.ERROR, message="down", latency_ms=None)
+        }
+
+        with patch("hub_adapter.node_status.get_settings", return_value=test_settings):
+            report = await self.reporter.report_once()
+
+        self.mocks["probe_all"].assert_not_called()
+        assert _by_name(report)["podOrchestrator"].status == "error"
+        assert _by_name(report)["podOrchestrator"].message == "down"
+
+    @pytest.mark.asyncio
+    async def test_probes_itself_without_a_current_sweep(self, test_settings: Settings):
+        with patch("hub_adapter.node_status.get_settings", return_value=test_settings):
+            report = await self.reporter.report_once()
+
+        self.mocks["probe_all"].assert_awaited_once_with(test_settings)
+        assert _by_name(report)["podOrchestrator"].status == "ok"
 
     @pytest.mark.asyncio
     async def test_includes_24h_check_counts_when_monitoring(self, test_settings: Settings):

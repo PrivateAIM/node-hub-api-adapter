@@ -26,13 +26,7 @@ from hub_adapter.dependencies import (
 )
 from hub_adapter.middleware import log_event
 from hub_adapter.schemas.health import ServiceCheckStatus
-from hub_adapter.service_health import (
-    PROBE_TIMEOUT,
-    _health_url,
-    build_probe_targets,
-    probe_all,
-    summarize_range,
-)
+from hub_adapter.service_health import PROBE_TIMEOUT, _health_url, build_probe_targets, probe_all, summarize_range
 from hub_adapter.user_settings import load_persistent_settings
 
 logger = logging.getLogger(__name__)
@@ -42,7 +36,6 @@ CHECKS_WINDOW = timedelta(days=1)  # the Hub reads checksTotal and checksSuccess
 
 # Limits enforced by the Hub's validator. A single violation gets the whole report refused.
 VERSION_MAX_LENGTH = 64
-MESSAGE_MAX_LENGTH = 1024
 INTEGER_MAX = 2147483647
 
 ADAPTER_COMPONENT = "api"
@@ -75,7 +68,7 @@ def build_info_targets(settings: Settings) -> dict[str, tuple[str, tuple[str, ..
         "po": (settings.podorc_service_url, "/po/healthz", ("version",)),
         "storage": (settings.storage_service_url, "/", ("version",)),
         "kong": (settings.kong_admin_service_url, "/", ("version",)),
-        "message_broker": (settings.message_broker_url, "/actuator/info", ("build", "version")),
+        "message_broker": (settings.message_broker_url, "/", ("version",)),
         "node_ui": (settings.node_ui_url, "/healthz", ("service", "version")),
     }
 
@@ -142,13 +135,12 @@ async def fetch_all_info(settings: Settings) -> dict[str, dict]:
 def _component(name: str, probe: dict, info: dict | None, checks: dict | None) -> NodeComponentReport:
     info = info or {}
     checks = checks or {}
-    message = probe.get("message")
 
     return NodeComponentReport(
         name=name,
         status="ok" if probe["status"] == ServiceCheckStatus.OK else "error",
         version=info.get("version"),
-        message=message[:MESSAGE_MAX_LENGTH] if message else None,
+        message=probe.get("message"),
         latency=probe.get("latency_ms"),
         uptime=info.get("uptime"),
         checks_total=checks.get("total_checks"),
@@ -249,7 +241,7 @@ class NodeStatusReporter:
             )
             return None
 
-        probes, infos = await asyncio.gather(probe_all(settings), fetch_all_info(settings))
+        probes, infos = await asyncio.gather(self._current_probes(settings), fetch_all_info(settings))
         report = build_report(
             settings,
             probes=probes,
@@ -281,6 +273,14 @@ class NodeStatusReporter:
             return None
 
         return report
+
+    async def _current_probes(self, settings: Settings) -> dict[str, dict]:
+        """Reuse the health monitor's checks and only probe if necessary."""
+        latest = self._health_monitor.latest_results()
+        if latest is not None:
+            return latest
+
+        return await probe_all(settings)
 
     async def _recent_checks(self) -> dict[str, dict]:
         """Check counts per service over the last 24 hours, or nothing when the health history is not recorded."""

@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterable
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
-from time import perf_counter
+from time import monotonic, perf_counter
 
 import httpx2
 import peewee as pw
@@ -415,6 +415,7 @@ class ServiceHealthMonitor:
         self._connection_attempted = False
         self._last_prune: datetime | None = None
         self._last_status: dict[str, str] = {}
+        self._latest_sweep: tuple[float, dict[str, dict]] | None = None
         self.disabled_reason: str | None = None
         self.interval: int = DEFAULT_INTERVAL
         self.retention_days: int = DEFAULT_RETENTION_DAYS
@@ -428,6 +429,18 @@ class ServiceHealthMonitor:
     def database(self) -> pw.PostgresqlDatabase | None:
         """The database holding the health history, or None when monitoring is disabled."""
         return self._db
+
+    def latest_results(self) -> dict[str, dict] | None:
+        """Probe results of the last sweep."""
+        if self._latest_sweep is None:
+            return None
+
+        finished_at, results = self._latest_sweep
+        # Allow one missed sweep before calling the results stale
+        if monotonic() - finished_at > 2 * self.interval + PROBE_TIMEOUT:
+            return None
+
+        return results
 
     def _connect(self) -> pw.PostgresqlDatabase | None:
         """Connect to Postgres and make sure the health check table exists."""
@@ -515,6 +528,7 @@ class ServiceHealthMonitor:
     async def sweep(self) -> dict[str, dict]:
         """Run one probe cycle, persist it, and prune expired rows when due."""
         results = await probe_all(get_settings())
+        self._latest_sweep = (monotonic(), results)
         self._log_status_changes(results)
 
         try:
