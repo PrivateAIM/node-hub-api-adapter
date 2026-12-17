@@ -12,6 +12,7 @@ from hub_adapter.auth import jwtbearer, verify_idp_token
 from hub_adapter.constants import ServiceTag
 from hub_adapter.core import route
 from hub_adapter.dependencies import get_settings
+from hub_adapter.schemas.storage import ProjectMetadata
 
 storage_router = APIRouter(
     dependencies=[Security(verify_idp_token), Security(jwtbearer)],
@@ -38,4 +39,22 @@ async def delete_local_results(
     Returns a 200 on success, a 400 if the project is still available on the Hub and a 403 if it is not the
     Hub Adapter client that sends the request. In both error cases nothing is deleted at all.
     """
+    pass
+
+
+@route(
+    request_method=storage_router.get,
+    path="/local",
+    status_code=status.HTTP_200_OK,
+    service_url=get_settings().storage_service_url,
+    query_params=["project_id"],
+    name="storage.local.get",
+    response_model=ProjectMetadata,
+)
+async def get_project_metadata(
+    project_id: Annotated[uuid.UUID | str, Query(description="UUID of the associated project.")],
+    request: Request,
+    response: Response,
+):
+    """Returns metadata for the specified project like the total size or count of all files related to that project."""
     pass
