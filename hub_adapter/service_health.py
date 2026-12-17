@@ -491,7 +491,7 @@ class ServiceHealthMonitor:
             "service_health.restarted" if restarting else "service_health.started",
             event_description=f"{'Restarting' if restarting else 'Starting'} downstream service health monitoring "
             f"with interval {self.interval}s and a {self.retention_days} day retention",
-            level=logging.INFO,
+            level=logging.DEBUG,
             service=ServiceTag.HEALTH,
         )
         self._task = asyncio.create_task(self._run_monitor())
