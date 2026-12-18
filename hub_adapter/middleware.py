@@ -60,7 +60,7 @@ def log_event(
     resolved_user = user or current_user_id.get()
     resolved_description = event_description or TRACKED_EVENTS.get(event_name, event_name)
     if resolved_description and resolved_description.startswith("A user") and resolved_user:
-        resolved_description = resolved_user + resolved_description[len("A user"):]
+        resolved_description = resolved_user + resolved_description[len("A user") :]
 
     logger.log(
         level,
