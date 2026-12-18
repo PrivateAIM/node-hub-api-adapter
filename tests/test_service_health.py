@@ -86,7 +86,7 @@ class TestProbeTargets:
 
         assert "fhir" not in results
         assert "s3" not in results
-        assert set(results) == {"po", "storage", "hub_core", "hub_auth", "kong", "idp"}
+        assert set(results) == {"po", "storage", "hub_core", "kong", "idp"}
 
     @pytest.mark.asyncio
     async def test_unexpected_probe_error_does_not_lose_the_sweep(self, test_settings: Settings):
@@ -101,7 +101,7 @@ class TestProbeTargets:
         with patch("hub_adapter.service_health.get_proxy_client", return_value=client):
             results = await probe_all(test_settings)
 
-        assert set(results) == {"po", "storage", "hub_core", "hub_auth", "kong", "idp"}
+        assert set(results) == {"po", "storage", "hub_core", "kong", "idp"}
         assert results["kong"]["status"] == "ERROR"
         assert results["kong"]["status_code"] == 503
         assert "RuntimeError" in results["kong"]["message"]

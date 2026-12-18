@@ -141,11 +141,17 @@ class TestBuildReport:
 
     def test_services_the_hub_does_not_know_are_left_out(self, test_settings: Settings):
         settings = test_settings.model_copy(update={"s3_url": "http://s3", "fhir_url": "http://fhir"})
-        probes = {service: _probe() for service in ("s3", "fhir", "hub_core", "hub_auth")}
+        probes = {
+            service: _probe()
+            for service in (
+                "s3",
+                "fhir",
+            )
+        }
 
         names = set(_by_name(self._report(settings, probes=probes)))
 
-        assert not {"s3", "fhir", "hub_core", "hub_auth"} & names
+        assert not {"s3", "fhir"} & names
 
     def test_adapter_reports_itself_as_api(self, test_settings: Settings):
         api = _by_name(self._report(test_settings))["api"]

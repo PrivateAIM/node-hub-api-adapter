@@ -10,7 +10,7 @@ from hub_adapter.routers.health import get_health, get_health_downstream_service
 from hub_adapter.schemas.health import DownstreamHealthCheck, HealthCheck, ServiceHealthHistory
 from tests.conftest import check_routes
 
-MANDATORY_SERVICES = ("po", "storage", "hub_core", "hub_auth", "kong", "idp")
+MANDATORY_SERVICES = ("po", "storage", "hub_core", "kong", "idp")
 OPTIONAL_SERVICES = ("victoria_logs", "message_broker", "s3", "fhir")
 
 
