@@ -23,6 +23,7 @@ from hub_adapter.schemas.podorc import (
     PodResponse,
     StatusOnlyResponse,
 )
+from hub_adapter.schemas.storage import ProjectMetadata
 
 EXPECTED_LOGS_ROUTE_CONFIG = (
     {
@@ -107,6 +108,13 @@ EXPECTED_STORAGE_ROUTE_CONFIG = (
         "methods": {"DELETE"},
         "status_code": 200,
         "response_model": None,
+    },
+    {
+        "path": "/local",
+        "name": "storage.local.get",
+        "methods": {"GET"},
+        "status_code": 200,
+        "response_model": ProjectMetadata,
     },
 )
 
