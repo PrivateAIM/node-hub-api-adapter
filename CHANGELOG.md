@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.4.1...v1.5.0) (2026-12-18)
+
+
+### Features
+
+* **storage:** add local per-project metadata storage route ([1f7fd17](https://github.com/PrivateAIM/node-hub-api-adapter/commit/1f7fd1771ddaf7b798fe827a318298531dbc0c1a))
+
+
+### Bug Fixes
+
+* use new MB endpoint ([0723dc2](https://github.com/PrivateAIM/node-hub-api-adapter/commit/0723dc24bf13e654d5fb72a05c81f7294ae509f7))
+
 ## [1.4.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.4.0...v1.4.1) (2026-12-17)
 
 
