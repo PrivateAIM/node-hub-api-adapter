@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.5.0...v1.5.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* require steward or admin for local storage deletion ([aef1e11](https://github.com/PrivateAIM/node-hub-api-adapter/commit/aef1e114a9cf52884007198b6ef91b71ae6a0821))
+
 ## [1.5.0](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.4.1...v1.5.0) (2026-12-18)
 
 
