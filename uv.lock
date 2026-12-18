@@ -424,7 +424,7 @@ wheels = [
 
 [[package]]
 name = "hub-adapter"
-version = "1.4.1"
+version = "1.5.1"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

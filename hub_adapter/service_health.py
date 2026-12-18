@@ -55,7 +55,7 @@ def build_probe_targets(settings: Settings) -> dict[str, str | None]:
         "po": _health_url(settings.podorc_service_url, "/po/healthz"),
         "storage": _health_url(settings.storage_service_url, "/healthz"),
         "hub_core": settings.hub_service_url or None,
-        "hub_auth": settings.hub_auth_service_url or None,
+        "hub_auth": _health_url(settings.hub_auth_service_url, "/livez"),
         "kong": _health_url(settings.kong_admin_service_url, "/status"),
         "idp": _health_url(settings.idp_url, "/.well-known/openid-configuration"),
         "victoria_logs": _health_url(settings.victoria_logs_url, "/health"),
