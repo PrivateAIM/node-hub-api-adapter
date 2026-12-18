@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.2](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.5.1...v1.5.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **health:** update hub auth health endpoint ([3f2947f](https://github.com/PrivateAIM/node-hub-api-adapter/commit/3f2947f7e177a04380298ae99c0c2b2996e57b3d))
+* match new MB health endpoint in health check module ([0293c10](https://github.com/PrivateAIM/node-hub-api-adapter/commit/0293c10ca56f29e710efe99b866012c3026868b3))
+
 ## [1.5.1](https://github.com/PrivateAIM/node-hub-api-adapter/compare/v1.5.0...v1.5.1) (2026-12-18)
 
 
